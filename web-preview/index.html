@@ -368,11 +368,15 @@ button.cnt.zero { color: var(--muted); text-decoration: none; cursor: default; }
 
   async function api(action, extra = {}) {
     if (!window.EGP_API) throw new Error("ยังไม่ได้ตั้งค่าที่อยู่ของระบบ ติดต่อผู้ดูแลระบบ");
+    const asAtCall = state.as || null;
     const res = await fetch(window.EGP_API, { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: token(), action, ...(state.as ? { as: state.as } : {}), ...extra }) });
+      body: JSON.stringify({ token: token(), action, ...(asAtCall ? { as: asAtCall } : {}), ...extra }) });
     let data = {};
     try { data = await res.json(); } catch (e) { /* handled below */ }
     if (!res.ok) throw new Error(data.error || "เชื่อมต่อระบบไม่สำเร็จ ลองใหม่อีกครั้ง");
+    // An answer asked for before the admin switched "ดูในมุมมองของ" (e.g. the slow ผลลัพธ์ list still loading)
+    // belongs to the old view: it must not change whose view this is (30 Nov 2026).
+    if ((state.as || null) !== asAtCall) return data;
     if (data.user) {
       state.user = data.user;
       if (state.as && !data.user.viewing_as) { state.as = null; try { sessionStorage.removeItem("kg-as"); } catch (e) { /* this tab only */ } }
